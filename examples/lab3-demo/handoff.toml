@@ -1,0 +1,9 @@
+name = "实验三"
+
+[required]
+files = ["报告.pdf"]
+directories = ["src", "screenshots"]
+
+[exclude]
+directories = [".git", ".venv", "__pycache__"]
+patterns = ["*.pyc", "*.tmp", "~$*"]

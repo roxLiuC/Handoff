@@ -1,0 +1,27 @@
+# Virtual environments
+.venv/
+venv/
+
+# Python caches and artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Test and linter caches
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Handoff runtime outputs
+.handoff/
+
+# OS and editor noise
+.DS_Store
+Thumbs.db
+*.tmp
+~$*
