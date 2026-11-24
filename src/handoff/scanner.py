@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import stat
 from dataclasses import dataclass
@@ -18,6 +19,8 @@ from handoff.config import (
     validate_root_directory,
 )
 
+HASH_CHUNK_SIZE = 65536
+
 
 @dataclass(frozen=True)
 class ScannedFile:
@@ -25,6 +28,23 @@ class ScannedFile:
 
     path: str
     size: int
+
+
+@dataclass(frozen=True)
+class FileEntry:
+    """Complete immutable metadata for a scanned file including SHA-256 digest."""
+
+    path: str
+    size: int
+    sha256: str
+
+    def to_dict(self) -> dict[str, str | int]:
+        """Return a JSON-serializable representation."""
+        return {
+            "path": self.path,
+            "size": self.size,
+            "sha256": self.sha256,
+        }
 
 
 def _is_pattern_excluded(filename: str, patterns: tuple[str, ...]) -> bool:
@@ -179,3 +199,35 @@ def check_delivery_directory(root: Path, config: HandoffConfig) -> list[ScannedF
             "交付检查未通过: 未找到任何可打包的文件（目录可能为空，或所有文件均被排除规则过滤）。"
         )
     return included_files
+
+
+def hash_file(file_path: Path, rel_path: str) -> tuple[int, str]:
+    """Compute byte size and SHA-256 hex digest of *file_path* in chunks."""
+    if is_symlink_or_junction(file_path):
+        raise HandoffError(f"检测到不支持的符号链接或目录联接: '{rel_path}'（第一版不跟随链接）。")
+
+    hasher = hashlib.sha256()
+    total_bytes = 0
+    try:
+        with open(file_path, "rb") as fh:
+            while True:
+                chunk = fh.read(HASH_CHUNK_SIZE)
+                if not chunk:
+                    break
+                hasher.update(chunk)
+                total_bytes += len(chunk)
+    except OSError as exc:
+        raise HandoffError(f"无法读取文件 '{rel_path}': {exc.strerror or exc}") from exc
+    return total_bytes, hasher.hexdigest()
+
+
+def scan_delivery_files(root: Path, config: HandoffConfig) -> list[FileEntry]:
+    """Validate *root* and return sorted FileEntry objects with SHA-256 hashes."""
+    scanned = check_delivery_directory(root, config)
+    entries: list[FileEntry] = []
+    for item in scanned:
+        abs_path = root / Path(*item.path.split("/"))
+        size, digest = hash_file(abs_path, item.path)
+        entries.append(FileEntry(path=item.path, size=size, sha256=digest))
+    entries.sort(key=lambda entry: entry.path)
+    return entries

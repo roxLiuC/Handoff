@@ -9,7 +9,8 @@ from pathlib import Path
 
 from handoff import HandoffError, __version__
 from handoff.config import init_config, load_config
-from handoff.scanner import check_delivery_directory
+from handoff.scanner import check_delivery_directory, scan_delivery_files
+from handoff.snapshot import compute_diff, load_latest_snapshot
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -51,6 +52,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="目标交付根目录（默认当前目录）",
     )
 
+    p_diff = subparsers.add_parser(
+        "diff",
+        help="与最近一次成功交付的快照比较，不修改基准",
+    )
+    p_diff.add_argument(
+        "directory",
+        nargs="?",
+        default=Path("."),
+        type=Path,
+        help="目标交付根目录（默认当前目录）",
+    )
+
     return parser
 
 
@@ -73,6 +86,37 @@ def _cmd_check(directory: Path) -> int:
     return 0
 
 
+def _cmd_diff(directory: Path) -> int:
+    config = load_config(directory)
+    current_files = scan_delivery_files(directory, config)
+    previous = load_latest_snapshot(directory)
+    diff = compute_diff(previous, current_files, config)
+
+    if diff.is_first_delivery:
+        print(f"[INFO] 首次交付（尚无历史成功交付基准）: {config.name}")
+    else:
+        print(f"[INFO] 对比基准: {diff.baseline_delivery_id} ({diff.baseline_created_at})")
+        if diff.config_changed:
+            print("[WARN] 提示: 当前 handoff.toml 配置与上次交付相比已发生变化。")
+
+    print(
+        f"       变更统计: 新增 {len(diff.added)}, 修改 {len(diff.modified)}, "
+        f"删除 {len(diff.deleted)}, 未变更 {len(diff.unchanged)}"
+    )
+
+    if not diff.has_changes:
+        print("       无文件内容变更。")
+        return 0
+
+    for entry in diff.added:
+        print(f"  + {entry.path} ({entry.size} 字节)")
+    for mod in diff.modified:
+        print(f"  ~ {mod.path} ({mod.previous_size} -> {mod.current_size} 字节)")
+    for entry in diff.deleted:
+        print(f"  - {entry.path} ({entry.size} 字节)")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """CLI entry point returning process exit code."""
     parser = build_parser()
@@ -87,6 +131,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_init(args.directory)
         if args.command == "check":
             return _cmd_check(args.directory)
+        if args.command == "diff":
+            return _cmd_diff(args.directory)
         parser.error(f"未知命令: {args.command}")
     except HandoffError as exc:
         print(f"[FAIL] {exc}", file=sys.stderr)
