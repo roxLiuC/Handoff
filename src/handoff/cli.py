@@ -18,7 +18,7 @@ def build_parser() -> argparse.ArgumentParser:
     """Build the top-level CLI argument parser."""
     parser = argparse.ArgumentParser(
         prog="handoff",
-        description="Handoff（交付前）：交付文件检查、文件快照对比与可复现 ZIP 打包工具。",
+        description="Handoff（交付闸）：交付文件检查、文件快照对比与可复现 ZIP 打包工具。",
     )
     parser.add_argument(
         "-V",

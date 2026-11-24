@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6.0.3
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v8.3.2
+        with:
+          version: "0.12.19"
+          python-version: ${{ matrix.python-version }}
+
+      - name: Sync locked dependencies
+        run: uv sync --locked --python ${{ matrix.python-version }}
+
+      - name: Show Python version
+        run: uv run --python ${{ matrix.python-version }} python --version
+
+      - name: Run pytest
+        run: uv run --python ${{ matrix.python-version }} pytest -v
+
+  lint:
+    name: Ruff Lint & Format
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6.0.3
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v8.3.2
+        with:
+          version: "0.12.19"
+          python-version: "3.12"
+
+      - name: Sync locked dependencies
+        run: uv sync --locked --python 3.12
+
+      - name: Check lint rules
+        run: uv run --python 3.12 ruff check .
+
+      - name: Check code formatting
+        run: uv run --python 3.12 ruff format --check .
+
+  build:
+    name: Build & Verify Wheel Entry Point
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6.0.3
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v8.3.2
+        with:
+          version: "0.12.19"
+          python-version: "3.12"
+
+      - name: Build wheel and sdist
+        run: uv build
+
+      - name: Install wheel into clean virtual environment and test CLI
+        shell: bash
+        run: |
+          uv venv --python 3.12 .smoke-venv
+          uv pip install --python .smoke-venv/bin/python dist/*.whl
+          .smoke-venv/bin/handoff --version
+          .smoke-venv/bin/handoff --help
+          .smoke-venv/bin/handoff check examples/lab3-demo
+          tmp_dir="$(mktemp -d)"
+          cp -r examples/lab3-demo "$tmp_dir/demo"
+          .smoke-venv/bin/handoff pack "$tmp_dir/demo"
+          rm -rf "$tmp_dir"
