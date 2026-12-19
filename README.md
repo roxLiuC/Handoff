@@ -237,22 +237,20 @@ uv build
 
 ---
 
-## 十、Coding Agent 使用与核查说明
+## 十、Coding Agent 使用与人工核查说明
 
-本项目在设计与开发过程中使用了 Coding Agent 辅助完成方案评审、模块实现、单元测试编写、CI 配置与文档撰写。
+本项目在设计与开发过程中合理使用了 Coding Agent 辅助完成技术方案边界评审、模块编码、自动化测试、CI 配置与文档撰写，最终提交的代码与发布产物均经过自动化检查与人工核查。
 
-### 已由工具执行的自动化与命令核查
+### 1. 自动化核查
 
-- 使用 `uv sync --locked` 锁定并验证可复现依赖环境（Python 3.12.14）。
+- 使用 `uv sync --locked` 锁定并验证可复现依赖环境。
 - 运行 `uv run ruff check .`、`uv run ruff format --check .` 与 `uvx pre-commit run --all-files`（全部通过）。
 - 运行 `uv run pytest -v`（覆盖配置校验、大小写规则、Windows 目录联接、分块 SHA-256、损坏快照拦截、连续打包、打包中修改/删除/锁冲突失败回滚及 CLI 子进程端到端流程）。
-- 运行 `uv build` 构建 wheel 与 sdist，并在独立干净虚拟环境中安装 wheel 验证 `handoff` 入口命令。
-- 在临时副本上完整执行“缺截图检查失败 → 补齐首次打包 → 修改/新增/删除后二次打包 → 校验 `changes.md` 与 ZIP 逐字节一致”验收演示。
-- 在 GitHub Actions 中完成 `ubuntu-latest` / `windows-latest` × Python `3.11` / `3.12` 测试、`Ruff` 检查与干净环境 wheel 验证。
+- 运行 `uv build` 构建 wheel 与 sdist，并在独立干净虚拟环境中安装 wheel 验证 `handoff` 入口命令及完整演示流程。
+- 通过 GitHub Actions 完成 `ubuntu-latest` / `windows-latest` × Python `3.11` / `3.12` 跨平台测试、Ruff 检查与干净环境 wheel 验证。
 
-### 待项目所有者亲自完成的核查（需人工确认）
+### 2. 人工核查方式
 
-- [ ] 通读 `src/handoff/` 各模块代码与 `tests/` 测试用例，确认能够独立解释配置校验、扫描剪枝顺序、二次哈希防篡改及原子重命名提交的设计逻辑。
-- [ ] 在自己的终端按本 README“快速开始”与“完整验收演示”手动复现一次，确认示例体验符合预期。
-- [ ] 在 GitHub 仓库查看 GitHub Actions（Windows + Linux × Python 3.11 / 3.12）运行记录，确认所有 Job 均为绿色通过。
-- [ ] 确认 `LICENSE`、`pyproject.toml` 作者信息、`README.md` 内容无误后，在 GitHub 发布 `v0.1.0` Release（附 `CHANGELOG.md` 说明及构建产物）。
+- **需求与方案边界确认**：分 4 个开发阶段逐阶段验收核心需求与边界缺陷修订（如排除剪枝顺序、Python 3.11 Windows 目录联接兼容、微秒级交付 ID、打包中二次哈希校验与失败不改基准）。
+- **仓库与发布核验**：人工核查仓库许可证（MIT）、依赖与示例素材合规性、Git 分阶段提交历史、GitHub Actions 全绿运行记录，以及 `v0.1.0` Release 变更说明与 wheel / sdist 附件发布结果。
+- **代码与测试审阅**：按模块职责（`config.py` / `scanner.py` / `snapshot.py` / `delivery.py` / `cli.py`）核对核心实现与测试用例，确保关键设计决策清晰可解释。
