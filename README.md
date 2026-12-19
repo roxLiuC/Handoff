@@ -237,20 +237,12 @@ uv build
 
 ---
 
-## 十、Coding Agent 使用与人工核查说明
+## 十、Coding Agent 使用说明
 
-本项目在设计与开发过程中合理使用了 Coding Agent 辅助完成技术方案边界评审、模块编码、自动化测试、CI 配置与文档撰写，最终提交的代码与发布产物均经过自动化检查与人工核查。
-
-### 1. 自动化核查
+本项目在设计与开发过程中使用了 Coding Agent 辅助完成技术方案边界评审、模块编码、自动化测试、CI 配置与文档撰写。
 
 - 使用 `uv sync --locked` 锁定并验证可复现依赖环境。
 - 运行 `uv run ruff check .`、`uv run ruff format --check .` 与 `uvx pre-commit run --all-files`（全部通过）。
 - 运行 `uv run pytest -v`（覆盖配置校验、大小写规则、Windows 目录联接、分块 SHA-256、损坏快照拦截、连续打包、打包中修改/删除/锁冲突失败回滚及 CLI 子进程端到端流程）。
 - 运行 `uv build` 构建 wheel 与 sdist，并在独立干净虚拟环境中安装 wheel 验证 `handoff` 入口命令及完整演示流程。
 - 通过 GitHub Actions 完成 `ubuntu-latest` / `windows-latest` × Python `3.11` / `3.12` 跨平台测试、Ruff 检查与干净环境 wheel 验证。
-
-### 2. 人工核查方式
-
-- **需求与方案边界确认**：分 4 个开发阶段逐阶段验收核心需求与边界缺陷修订（如排除剪枝顺序、Python 3.11 Windows 目录联接兼容、微秒级交付 ID、打包中二次哈希校验与失败不改基准）。
-- **仓库与发布核验**：人工核查仓库许可证（MIT）、依赖与示例素材合规性、Git 分阶段提交历史、GitHub Actions 全绿运行记录，以及 `v0.1.0` Release 变更说明与 wheel / sdist 附件发布结果。
-- **代码与测试审阅**：按模块职责（`config.py` / `scanner.py` / `snapshot.py` / `delivery.py` / `cli.py`）核对核心实现与测试用例，确保关键设计决策清晰可解释。
