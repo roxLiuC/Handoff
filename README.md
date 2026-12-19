@@ -176,7 +176,42 @@ python -c "import zipfile, pathlib; z = zipfile.ZipFile(r'$($latest.FullName)\�
 
 ---
 
-## 七、已知限制
+## 七、开发与测试
+
+### 1. 运行自动化测试与质量检查
+
+```bash
+# 按锁文件同步开发环境（禁止静默更新 uv.lock）
+uv sync --locked
+
+# 运行全部自动化测试
+uv run pytest -v
+
+# 运行静态检查与代码格式检查
+uv run ruff check .
+uv run ruff format --check .
+
+# 运行 pre-commit 全量检查（与 uv.lock 中 Ruff 版本精确对齐）
+uvx pre-commit run --all-files
+
+# 构建 wheel 与 sdist
+uv build
+```
+
+### 2. 测试覆盖范围与已知不足
+
+- **已覆盖的核心与边界场景**（`tests/` 下 4 个测试文件，共 49 条用例）：
+  - 配置初始化与严格校验（拒绝覆盖、越界/绝对路径、Windows 保留名、未知字段、必需项与排除项冲突、大小写精确比对、零可打包文件拦截）。
+  - 扫描与安全边界（排除剪枝顺序、`_handoff_metadata` 保留名冲突、符号链接与 Windows 目录联接兼容 Python 3.11/3.12、读取与目录权限报错）。
+  - 分块 SHA-256、快照校验与差异对比（空文件、多块大文件、中文/空格路径、微秒级交付 ID 排序、忽略纯 `mtime` 变更、改名识别、配置变更提示、损坏快照与缺失归档拦截、忽略残留 `.tmp-*`）。
+  - 原子打包与失败恢复（连续两次交付、无变更重打、1980 年时间戳钳位、打包中文件修改/删除/替换链接中止、写入与重命名失败清理并保留原基准、`.pack.lock` 并发锁、CLI 子进程端到端验收与 ZIP 逐字节校验）。
+- **测试已知不足**：
+  - Windows 非开发者模式下默认无权创建符号链接，2 条符号链接用例在本地 Windows 按平台条件跳过，在 GitHub Actions `ubuntu-latest` CI 中实际执行；POSIX `chmod 000` 权限测试同样在 `ubuntu-latest` CI 中执行。
+  - 当前未包含超大规模目录（如数万文件或 GB 级大文件）的性能基准测试。
+
+---
+
+## 八、已知限制
 
 1. **非操作系统级快照**：工具不依赖文件系统快照（如 ZFS/Btrfs/VSS）。打包期间应避免编辑源目录；工具能检测到已扫描文件的内容修改、删除或符号链接替换并中止打包，但不保证检测到打包过程中新创建的文件。
 2. **不追踪空目录**：快照与 ZIP 仅追踪常规文件，非必需空目录不会作为独立条目进入快照或归档。
@@ -186,7 +221,7 @@ python -c "import zipfile, pathlib; z = zipfile.ZipFile(r'$($latest.FullName)\�
 
 ---
 
-## 八、许可证与依赖/素材合规核查
+## 九、许可证与依赖/素材合规核查
 
 本项目采用 **MIT License**（见 [`LICENSE`](LICENSE)）。
 
@@ -202,21 +237,22 @@ python -c "import zipfile, pathlib; z = zipfile.ZipFile(r'$($latest.FullName)\�
 
 ---
 
-## 九、Coding Agent 使用与核查说明
+## 十、Coding Agent 使用与核查说明
 
 本项目在设计与开发过程中使用了 Coding Agent 辅助完成方案评审、模块实现、单元测试编写、CI 配置与文档撰写。
 
 ### 已由工具执行的自动化与命令核查
 
 - 使用 `uv sync --locked` 锁定并验证可复现依赖环境（Python 3.12.14）。
-- 运行 `uv run ruff check .` 与 `uv run ruff format --check .`（0 错误）。
+- 运行 `uv run ruff check .`、`uv run ruff format --check .` 与 `uvx pre-commit run --all-files`（全部通过）。
 - 运行 `uv run pytest -v`（覆盖配置校验、大小写规则、Windows 目录联接、分块 SHA-256、损坏快照拦截、连续打包、打包中修改/删除/锁冲突失败回滚及 CLI 子进程端到端流程）。
 - 运行 `uv build` 构建 wheel 与 sdist，并在独立干净虚拟环境中安装 wheel 验证 `handoff` 入口命令。
 - 在临时副本上完整执行“缺截图检查失败 → 补齐首次打包 → 修改/新增/删除后二次打包 → 校验 `changes.md` 与 ZIP 逐字节一致”验收演示。
+- 在 GitHub Actions 中完成 `ubuntu-latest` / `windows-latest` × Python `3.11` / `3.12` 测试、`Ruff` 检查与干净环境 wheel 验证。
 
 ### 待项目所有者亲自完成的核查（需人工确认）
 
 - [ ] 通读 `src/handoff/` 各模块代码与 `tests/` 测试用例，确认能够独立解释配置校验、扫描剪枝顺序、二次哈希防篡改及原子重命名提交的设计逻辑。
 - [ ] 在自己的终端按本 README“快速开始”与“完整验收演示”手动复现一次，确认示例体验符合预期。
 - [ ] 在 GitHub 仓库查看 GitHub Actions（Windows + Linux × Python 3.11 / 3.12）运行记录，确认所有 Job 均为绿色通过。
-- [ ] 确认 `LICENSE`、`pyproject.toml` 作者信息、`README.md` 内容无误后，确认 `v0.1.0` Tag 并在 GitHub 创建正式 Release（附 `CHANGELOG.md` 说明及构建产物）。
+- [ ] 确认 `LICENSE`、`pyproject.toml` 作者信息、`README.md` 内容无误后，在 GitHub 发布 `v0.1.0` Release（附 `CHANGELOG.md` 说明及构建产物）。
